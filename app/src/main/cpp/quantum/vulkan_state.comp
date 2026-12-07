@@ -1,0 +1,71 @@
+#version 450
+layout(local_size_x=128) in;
+layout(set=0,binding=0,std430) buffer Storage { vec2 values[]; };
+layout(push_constant) uniform Gate {
+    uint target;
+    uint other;
+    uint controls;
+    uint coefficients;
+    uint blocks;
+    uint specialization;
+} gate;
+
+uint insertZero(uint bits, uint mask) {
+    uint low = mask - 1;
+    return (bits & low) | ((bits & ~low) << 1);
+}
+
+vec2 multiply(vec2 a, vec2 b) {
+    return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x);
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    uint width = gate.other == 0 ? 2 : 4;
+    if (i >= gate.blocks) return;
+    uint base;
+    if (width == 2) {
+        base = insertZero(i, gate.target);
+    } else {
+        base = insertZero(insertZero(i, min(gate.target, gate.other)), max(gate.target, gate.other));
+    }
+    // Every amplitude index lies below the matrix section of the buffer.
+    if ((base & gate.controls) != gate.controls) return;
+#if QUBITICA_VULKAN_FAST_PAIRS
+    if (gate.specialization != 0) {
+        uint upper = base | gate.target;
+        vec2 b = values[upper];
+        switch (gate.specialization) {
+            case 1:
+                vec2 a = values[base];
+                values[base] = b;
+                values[upper] = a;
+                break;
+            case 2:
+                vec2 zero = values[base];
+                values[base] = (zero + b) * 0.7071067811865475;
+                values[upper] = (zero - b) * 0.7071067811865475;
+                break;
+            case 3:
+                values[upper] = vec2(b.x - b.y, b.x + b.y) * 0.7071067811865475;
+                break;
+            case 4:
+                values[upper] = -b;
+                break;
+            case 5:
+                values[upper] = vec2(-b.y, b.x);
+                break;
+        }
+        return;
+    }
+#endif
+    uint indices[4] = uint[4](base, base | gate.target, base | gate.other, base | gate.target | gate.other);
+    vec2 inputState[4];
+    for (uint k=0; k<width; ++k) inputState[k] = values[indices[k]];
+    for (uint row=0; row<width; ++row) {
+        vec2 outputValue = vec2(0);
+        for (uint col=0; col<width; ++col)
+            outputValue += multiply(values[gate.coefficients + row*width + col], inputState[col]);
+        values[indices[row]] = outputValue;
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="file" path="circuits.json" />
+    <include domain="sharedpref" path="workshop_appearance.xml" />
+    <include domain="sharedpref" path="operation-setups.xml" />
+</full-backup-content>

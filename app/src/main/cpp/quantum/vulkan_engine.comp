@@ -1,0 +1,4 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define QUBITICA_VULKAN_ENGINE 1
+#include "engine_compute.glsl"

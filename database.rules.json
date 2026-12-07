@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        "circuits": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+          "$circuit": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+            ".validate": "newData.hasChildren(['title', 'circuitJson'])",
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "circuitJson": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1048576" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
